@@ -1,6 +1,8 @@
 import unittest
 import os
 import agent
+from unittest.mock import patch, Mock
+import api_client
 
 
 class TestAgent(unittest.TestCase):
@@ -60,6 +62,47 @@ class TestAgent(unittest.TestCase):
         agent.add_workout(self.workouts, "Йога")
         result = agent.show_workouts(self.workouts)
         self.assertIn("Йога", result)
+
+    @patch('api_client.requests.get')
+    def test_motivation_success(self, mock_get):
+        """Тест успешного получения цитаты."""
+        mock_response = Mock()
+        mock_response.status_code = 200
+        # Имитируем ответ от ZenQuotes (это список со словарем)
+        mock_response.json.return_value = [{"q": "Текст цитаты", "a": "Автор"}]
+        mock_get.return_value = mock_response
+
+        result = api_client.get_motivation()
+        self.assertIn("Цитата:", result)
+        self.assertIn("Текст цитаты", result)
+        self.assertIn("Автор", result)
+
+    @patch('api_client.requests.get')
+    def test_motivation_timeout(self, mock_get):
+        """Тест таймаута."""
+        import requests
+        mock_get.side_effect = requests.exceptions.Timeout()
+        result = api_client.get_motivation()
+        self.assertEqual(result, "Ошибка: Превышено время ожидания.")
+
+    @patch('api_client.requests.get')
+    def test_motivation_bad_status(self, mock_get):
+        """Тест ошибочного HTTP-статуса."""
+        mock_response = Mock()
+        mock_response.status_code = 500
+        mock_get.return_value = mock_response
+        result = api_client.get_motivation()
+        self.assertEqual(result, "Ошибка: Сервер вернул статус 500.")
+
+    @patch('api_client.requests.get')
+    def test_motivation_broken_json(self, mock_get):
+        """Тест некорректного JSON."""
+        mock_response = Mock()
+        mock_response.status_code = 200
+        mock_response.json.side_effect = ValueError("Invalid JSON")
+        mock_get.return_value = mock_response
+        result = api_client.get_motivation()
+        self.assertEqual(result, "Ошибка: Некорректный ответ от API.")
 
 
 if __name__ == "__main__":
