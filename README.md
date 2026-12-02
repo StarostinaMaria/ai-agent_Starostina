@@ -91,4 +91,14 @@ python3 -m pip install coverage
 Измерение покрытия командами:
 python3 -m coverage run --source=agent -m unittest test_agent.py 
 python3 -m coverage report -m
-Текущее покрытие строк кода составляет 82%
+Текущее покрытие строк кода составляет 84%
+
+## Используемое API
+В проекте используется внешнее API **ZenQuotes** (`https://zenquotes.io/api/random`) для получения мотивационных цитат перед тренировкой. 
+API не требует ключей и работает по HTTPS.
+- **Пример запроса:** GET `https://zenquotes.io/api/random`
+- **Обработка:** Задается таймаут (5 сек) и проверка TLS. Ошибки сети, таймауты и неверные статусы (не 200) перехватываются и выводятся пользователю.
+
+## Пример работы
+> Введите команду > `motivation`
+> Цитата: 'The only way to do great work is to love what you do.' — Steve Jobs
