@@ -2,5 +2,8 @@ __pycache__/
 workouts.json
 .coverage
 htmlcov/
-.pytest_cashe/
+.pytest_cache/
 .DS_Store
+.venv/
+venv/
+

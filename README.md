@@ -91,4 +91,4 @@ python3 -m pip install coverage
 Измерение покрытия командами:
 python3 -m coverage run --source=agent -m unittest test_agent.py 
 python3 -m coverage report -m
-Текущее покрытие строк кода составляет 80%
+Текущее покрытие строк кода составляет 82%
