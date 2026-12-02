@@ -1,1 +1,9 @@
 __pycache__/
+workouts.json
+.coverage
+htmlcov/
+.pytest_cache/
+.DS_Store
+.venv/
+venv/
+
