@@ -1,5 +1,6 @@
 # Файл для общения с пользователем
 import agent
+import api_client
 
 
 def print_help():
@@ -10,6 +11,7 @@ def print_help():
     print("done <id>       — Отметить тренировку выполненной (пример: done 1)")
     print("help            — Показать эту справку")
     print("exit            — Завершить работу программы")
+    print("motivation      — Получить мотивационную цитату")
 
 
 def main():
@@ -58,6 +60,11 @@ def main():
                     print("Ошибка: ID должен быть числом! Пример: done 1")
             else:
                 print("Ошибка: Напишите ID. Пример: done 1")
+        elif command == "motivation":
+            if len(parts) > 1:
+                print("Ошибка: Команда motivation не принимает аргументов.")
+            else:
+                print(api_client.get_motivation())
 
         else:
             print("Неизвестная команда. Напишите help.")
