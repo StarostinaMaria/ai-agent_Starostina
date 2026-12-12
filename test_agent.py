@@ -1,8 +1,9 @@
 import unittest
 import os
 import agent
-from unittest.mock import patch, Mock
+from unittest.mock import patch, Mock, MagicMock
 import api_client
+import llm_client
 
 
 class TestAgent(unittest.TestCase):
@@ -63,7 +64,7 @@ class TestAgent(unittest.TestCase):
         result = agent.show_workouts(self.workouts)
         self.assertIn("Йога", result)
 
-    @patch('api_client.requests.get')
+    @patch("api_client.requests.get")
     def test_motivation_success(self, mock_get):
         """Тест успешного получения цитаты."""
         mock_response = Mock()
@@ -77,15 +78,16 @@ class TestAgent(unittest.TestCase):
         self.assertIn("Текст цитаты", result)
         self.assertIn("Автор", result)
 
-    @patch('api_client.requests.get')
+    @patch("api_client.requests.get")
     def test_motivation_timeout(self, mock_get):
         """Тест таймаута."""
         import requests
+
         mock_get.side_effect = requests.exceptions.Timeout()
         result = api_client.get_motivation()
         self.assertEqual(result, "Ошибка: Превышено время ожидания.")
 
-    @patch('api_client.requests.get')
+    @patch("api_client.requests.get")
     def test_motivation_bad_status(self, mock_get):
         """Тест ошибочного HTTP-статуса."""
         mock_response = Mock()
@@ -94,7 +96,7 @@ class TestAgent(unittest.TestCase):
         result = api_client.get_motivation()
         self.assertEqual(result, "Ошибка: Сервер вернул статус 500.")
 
-    @patch('api_client.requests.get')
+    @patch("api_client.requests.get")
     def test_motivation_broken_json(self, mock_get):
         """Тест некорректного JSON."""
         mock_response = Mock()
@@ -103,6 +105,34 @@ class TestAgent(unittest.TestCase):
         mock_get.return_value = mock_response
         result = api_client.get_motivation()
         self.assertEqual(result, "Ошибка: Некорректный ответ от API.")
+
+    @patch("llm_client.GigaChat")
+    def test_ask_llm_success(self, mock_gigachat):
+        """Тест успешного ответа от GigaChat."""
+        # Создаем фейковый клиент и ответ
+        mock_client = MagicMock()
+        mock_response = MagicMock()
+        mock_response.choices[0].message.content = "Пей больше воды!"
+        mock_client.chat.return_value = mock_response
+
+        # GigaChat используется через контекстный менеджер (with)
+        mock_gigachat.return_value.__enter__.return_value = mock_client
+
+        result = llm_client.ask_llm([], "Ты тренер")
+        self.assertEqual(result, "Пей больше воды!")
+
+        # Проверяем, что метод chat был вызван
+        mock_client.chat.assert_called_once()
+
+    @patch("llm_client.GigaChat")
+    def test_ask_llm_error(self, mock_gigachat):
+        """Тест ошибки API (например, нет сети)."""
+        mock_client = MagicMock()
+        mock_client.chat.side_effect = Exception("Network error")
+        mock_gigachat.return_value.__enter__.return_value = mock_client
+
+        result = llm_client.ask_llm([], "Ты тренер")
+        self.assertIn("Ошибка API", result)
 
 
 if __name__ == "__main__":
