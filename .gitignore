@@ -6,4 +6,4 @@ htmlcov/
 .DS_Store
 .venv/
 venv/
-
+.env
