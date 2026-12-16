@@ -1,8 +1,10 @@
 import unittest
 import os
 import agent
-from unittest.mock import patch, Mock
+from unittest.mock import patch, Mock, MagicMock
 import api_client
+import llm_client
+from gigachat.models import MessagesRole
 
 
 class TestAgent(unittest.TestCase):
@@ -63,7 +65,7 @@ class TestAgent(unittest.TestCase):
         result = agent.show_workouts(self.workouts)
         self.assertIn("Йога", result)
 
-    @patch('api_client.requests.get')
+    @patch("api_client.requests.get")
     def test_motivation_success(self, mock_get):
         """Тест успешного получения цитаты."""
         mock_response = Mock()
@@ -77,15 +79,16 @@ class TestAgent(unittest.TestCase):
         self.assertIn("Текст цитаты", result)
         self.assertIn("Автор", result)
 
-    @patch('api_client.requests.get')
+    @patch("api_client.requests.get")
     def test_motivation_timeout(self, mock_get):
         """Тест таймаута."""
         import requests
+
         mock_get.side_effect = requests.exceptions.Timeout()
         result = api_client.get_motivation()
         self.assertEqual(result, "Ошибка: Превышено время ожидания.")
 
-    @patch('api_client.requests.get')
+    @patch("api_client.requests.get")
     def test_motivation_bad_status(self, mock_get):
         """Тест ошибочного HTTP-статуса."""
         mock_response = Mock()
@@ -94,7 +97,7 @@ class TestAgent(unittest.TestCase):
         result = api_client.get_motivation()
         self.assertEqual(result, "Ошибка: Сервер вернул статус 500.")
 
-    @patch('api_client.requests.get')
+    @patch("api_client.requests.get")
     def test_motivation_broken_json(self, mock_get):
         """Тест некорректного JSON."""
         mock_response = Mock()
@@ -102,7 +105,57 @@ class TestAgent(unittest.TestCase):
         mock_response.json.side_effect = ValueError("Invalid JSON")
         mock_get.return_value = mock_response
         result = api_client.get_motivation()
-        self.assertEqual(result, "Ошибка: Некорректный ответ от API.")
+        expected = "Ошибка: Некорректный ответ от API (не JSON)."
+        self.assertEqual(result, expected)
+
+    @patch("llm_client.GigaChat")
+    def test_ask_llm_success(self, mock_gigachat):
+        """Тест успешного ответа и состава сообщений."""
+        env = {"GIGACHAT_KEY": "test_key", "GIGACHAT_MODEL": "ChosenModel"}
+        with patch.dict(os.environ, env):
+            mock_client = MagicMock()
+            mock_response = MagicMock()
+            mock_response.choices[0].message.content = "Пей больше воды!"
+            mock_client.chat.return_value = mock_response
+            mock_gigachat.return_value.__enter__.return_value = mock_client
+
+            history = []
+            q = "Как качать пресс?"
+            prompt = "Ты тренер"
+            result = llm_client.ask_llm(history, q, prompt)
+            self.assertEqual(result, "Пей больше воды!")
+
+            sent = mock_client.chat.call_args[0][0]
+            self.assertEqual(sent.model, "ChosenModel")
+            self.assertEqual(len(sent.messages), 2)
+            self.assertEqual(sent.messages[0].role, MessagesRole.SYSTEM)
+            self.assertEqual(sent.messages[1].content, "Как качать пресс?")
+
+    @patch("llm_client.GigaChat")
+    def test_ask_llm_history_and_empty(self, mock_gigachat):
+        """Проверка истории и ответа из пробелов."""
+        env = {"GIGACHAT_KEY": "test_key"}
+        with patch.dict(os.environ, env):
+            mock_client = MagicMock()
+            mock_gigachat.return_value.__enter__.return_value = mock_client
+
+            history = [
+                {"role": "user", "content": "A"},
+                {"role": "assistant", "content": "OK"},
+            ]
+
+            mock_response = MagicMock()
+            mock_response.choices[0].message.content = "   "
+            mock_client.chat.return_value = mock_response
+
+            result = llm_client.ask_llm(history, "B", "Ты тренер")
+            self.assertIn("Пустой ответ", result)
+
+            sent = mock_client.chat.call_args[0][0]
+            self.assertEqual(len(sent.messages), 4)
+            self.assertEqual(sent.messages[1].content, "A")
+            self.assertEqual(sent.messages[2].content, "OK")
+            self.assertEqual(sent.messages[3].content, "B")
 
 
 if __name__ == "__main__":

@@ -6,20 +6,36 @@ def get_motivation():
     url = "https://zenquotes.io/api/random"
 
     try:
-        # timeout=5 (таймаут), verify=True (проверка TLS)
         response = requests.get(url, timeout=5, verify=True)
 
-        # Проверка HTTP-статуса
         if response.status_code != 200:
             return f"Ошибка: Сервер вернул статус {response.status_code}."
 
-        # Разбор JSON
         try:
-            data = response.json()[0]  # ZenQuotes возвращает список
-            quote = data["q"]
-            author = data["a"]
-        except (ValueError, KeyError, IndexError):
-            return "Ошибка: Некорректный ответ от API."
+            json_data = response.json()
+
+            # Проверка структуры (защита от null и некорректных типов)
+            if (
+                not isinstance(json_data, list)
+                or not json_data
+                or not isinstance(json_data[0], dict)
+            ):
+                return "Ошибка: Некорректная структура ответа."
+
+            data = json_data[0]
+            quote = data.get("q")
+            author = data.get("a")
+
+            # Проверка значений на пустоту и тип string
+            if (
+                not isinstance(quote, str)
+                or not isinstance(author, str)
+                or not quote.strip()
+            ):
+                return "Ошибка: Некорректные данные в ответе API."
+
+        except ValueError:
+            return "Ошибка: Некорректный ответ от API (не JSON)."
 
         return f"Цитата: '{quote}' — {author}"
 

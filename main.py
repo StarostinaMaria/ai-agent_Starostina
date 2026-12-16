@@ -1,6 +1,7 @@
 # Файл для общения с пользователем
 import agent
 import api_client
+import llm_client
 
 
 def print_help():
@@ -10,6 +11,7 @@ def print_help():
     print("list            — Показать список всех тренировок")
     print("done <id>       — Отметить тренировку выполненной (пример: done 1)")
     print("help            — Показать эту справку")
+    print("chat            — Войти в режим чата с ИИ")
     print("exit            — Завершить работу программы")
     print("motivation      — Получить мотивационную цитату")
 
@@ -65,6 +67,47 @@ def main():
                 print("Ошибка: Команда motivation не принимает аргументов.")
             else:
                 print(api_client.get_motivation())
+        elif command == "chat":
+            if len(parts) > 1:
+                print("Ошибка: chat не принимает аргументов.")
+            else:
+                print("Чат запущен.")
+                sys_prompt = (
+                    "Ты — опытный фитнес-тренер. "
+                    "Отвечай кратко и по делу. "
+                    "Давай безопасные советы по тренировкам."
+                )
+                chat_history = []
+
+                while True:
+                    try:
+                        user_msg = input("Вы: ").strip()
+                        if not user_msg:
+                            continue
+
+                        if user_msg == "/exit":
+                            print("Выход из чата.")
+                            break
+                        elif user_msg == "/clear":
+                            chat_history.clear()
+                            print("История чата очищена.")
+                            continue
+
+                        print("Агент думает...")
+                        hist = chat_history
+                        prompt = sys_prompt
+                        answer = llm_client.ask_llm(hist, user_msg, prompt)
+                        print(f"Агент: {answer}")
+
+                        if not answer.startswith("Ошибка"):
+                            u_msg = {"role": "user", "content": user_msg}
+                            a_msg = {"role": "assistant", "content": answer}
+                            chat_history.append(u_msg)
+                            chat_history.append(a_msg)
+
+                    except KeyboardInterrupt:
+                        print("\nВыход из чата.")
+                        break
 
         else:
             print("Неизвестная команда. Напишите help.")
