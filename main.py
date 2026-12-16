@@ -69,11 +69,13 @@ def main():
                 print(api_client.get_motivation())
         elif command == "chat":
             if len(parts) > 1:
-                print("Ошибка: Команда chat не принимает аргументов.")
+                print("Ошибка: chat не принимает аргументов.")
             else:
                 print("Чат запущен.")
-                system_prompt = (
-                    "Ты — опытный фитнес-тренер. Отвечай кратко и по делу."
+                sys_prompt = (
+                    "Ты — опытный фитнес-тренер. "
+                    "Отвечай кратко и по делу. "
+                    "Давай безопасные советы по тренировкам."
                 )
                 chat_history = []
 
@@ -93,16 +95,15 @@ def main():
 
                         print("Агент думает...")
                         hist = chat_history
-                        sys_prompt = system_prompt
-                        answer = llm_client.ask_llm(hist, sys_prompt)
+                        prompt = sys_prompt
+                        answer = llm_client.ask_llm(hist, user_msg, prompt)
                         print(f"Агент: {answer}")
 
                         if not answer.startswith("Ошибка"):
-                            msg = {"role": "user", "content": user_msg}
-                            chat_history.append(msg)
-                            chat_history.append(
-                                {"role": "assistant", "content": answer}
-                            )
+                            u_msg = {"role": "user", "content": user_msg}
+                            a_msg = {"role": "assistant", "content": answer}
+                            chat_history.append(u_msg)
+                            chat_history.append(a_msg)
 
                     except KeyboardInterrupt:
                         print("\nВыход из чата.")

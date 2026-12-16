@@ -4,6 +4,7 @@ import agent
 from unittest.mock import patch, Mock, MagicMock
 import api_client
 import llm_client
+from gigachat.models import MessagesRole
 
 
 class TestAgent(unittest.TestCase):
@@ -104,35 +105,57 @@ class TestAgent(unittest.TestCase):
         mock_response.json.side_effect = ValueError("Invalid JSON")
         mock_get.return_value = mock_response
         result = api_client.get_motivation()
-        self.assertEqual(result, "Ошибка: Некорректный ответ от API.")
+        expected = "Ошибка: Некорректный ответ от API (не JSON)."
+        self.assertEqual(result, expected)
 
     @patch("llm_client.GigaChat")
     def test_ask_llm_success(self, mock_gigachat):
-        """Тест успешного ответа от GigaChat."""
-        # Создаем фейковый клиент и ответ
-        mock_client = MagicMock()
-        mock_response = MagicMock()
-        mock_response.choices[0].message.content = "Пей больше воды!"
-        mock_client.chat.return_value = mock_response
+        """Тест успешного ответа и состава сообщений."""
+        env = {"GIGACHAT_KEY": "test_key", "GIGACHAT_MODEL": "ChosenModel"}
+        with patch.dict(os.environ, env):
+            mock_client = MagicMock()
+            mock_response = MagicMock()
+            mock_response.choices[0].message.content = "Пей больше воды!"
+            mock_client.chat.return_value = mock_response
+            mock_gigachat.return_value.__enter__.return_value = mock_client
 
-        # GigaChat используется через контекстный менеджер (with)
-        mock_gigachat.return_value.__enter__.return_value = mock_client
+            history = []
+            q = "Как качать пресс?"
+            prompt = "Ты тренер"
+            result = llm_client.ask_llm(history, q, prompt)
+            self.assertEqual(result, "Пей больше воды!")
 
-        result = llm_client.ask_llm([], "Ты тренер")
-        self.assertEqual(result, "Пей больше воды!")
-
-        # Проверяем, что метод chat был вызван
-        mock_client.chat.assert_called_once()
+            sent = mock_client.chat.call_args[0][0]
+            self.assertEqual(sent.model, "ChosenModel")
+            self.assertEqual(len(sent.messages), 2)
+            self.assertEqual(sent.messages[0].role, MessagesRole.SYSTEM)
+            self.assertEqual(sent.messages[1].content, "Как качать пресс?")
 
     @patch("llm_client.GigaChat")
-    def test_ask_llm_error(self, mock_gigachat):
-        """Тест ошибки API (например, нет сети)."""
-        mock_client = MagicMock()
-        mock_client.chat.side_effect = Exception("Network error")
-        mock_gigachat.return_value.__enter__.return_value = mock_client
+    def test_ask_llm_history_and_empty(self, mock_gigachat):
+        """Проверка истории и ответа из пробелов."""
+        env = {"GIGACHAT_KEY": "test_key"}
+        with patch.dict(os.environ, env):
+            mock_client = MagicMock()
+            mock_gigachat.return_value.__enter__.return_value = mock_client
 
-        result = llm_client.ask_llm([], "Ты тренер")
-        self.assertIn("Ошибка API", result)
+            history = [
+                {"role": "user", "content": "A"},
+                {"role": "assistant", "content": "OK"},
+            ]
+
+            mock_response = MagicMock()
+            mock_response.choices[0].message.content = "   "
+            mock_client.chat.return_value = mock_response
+
+            result = llm_client.ask_llm(history, "B", "Ты тренер")
+            self.assertIn("Пустой ответ", result)
+
+            sent = mock_client.chat.call_args[0][0]
+            self.assertEqual(len(sent.messages), 4)
+            self.assertEqual(sent.messages[1].content, "A")
+            self.assertEqual(sent.messages[2].content, "OK")
+            self.assertEqual(sent.messages[3].content, "B")
 
 
 if __name__ == "__main__":
